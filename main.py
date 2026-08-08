@@ -8,7 +8,6 @@ import random
 
 today = datetime.now().date()
 start_date = os.environ['START_DATE']
-city = os.environ['CITY']
 birthday = os.environ['BIRTHDAY']
 
 app_id = os.environ["APP_ID"]
@@ -20,24 +19,24 @@ template_id = os.environ["TEMPLATE_ID"]
 
 
 def get_weather():
-    if not qkey or not city:
+    if not qkey:
         return "未知", 25
-    # 获取城市locationId
-    loc_url = f"https://geoapi.qweather.com/v2/city/lookup?location={city}&key={qkey}"
-    loc_resp = requests.get(loc_url,timeout=10).json()
-    if loc_resp.get("code") != "200" or len(loc_resp.get("location",[]))==0:
-        return "获取失败",25
-    location_id = loc_resp["location"][0]["id"]
-
-    # 获取实时天气
-    weather_url = f"https://devapi.qweather.com/v7/weather/now?location={location_id}&key={qkey}"
-    res = requests.get(weather_url,timeout=10).json()
-    if res.get("code")!="200":
-        return "获取失败",25
-    now = res["now"]
-    weather_text = now["text"]
-    temp = int(now["temp"])
-    return weather_text, temp
+    # 固定惠州 LocationID 101280301，不再解析城市名称
+    location_id = "101280301"
+    try:
+        weather_url = f"https://devapi.qweather.com/v7/weather/now?location={location_id}&key={qkey}"
+        res = requests.get(weather_url,timeout=10).json()
+        print(f"[debug] weather api resp: {res}")
+        if res.get("code")!="200":
+            return f"天气接口code:{res.get('code')}",25
+        now = res["now"]
+        weather_text = now["text"]
+        temp = int(now["temp"])
+        print(f"[debug] weather_text={weather_text}, temp={temp}")
+        return weather_text, temp
+    except Exception as e:
+        print(f"[error] get_weather exception: {str(e)}")
+        return "接口异常", 25
 
 
 def get_count():
