@@ -8,7 +8,6 @@ import random
 
 today = datetime.now().date()
 start_date = os.environ['START_DATE']
-city = os.environ['CITY']
 birthday = os.environ['BIRTHDAY']
 
 app_id = os.environ["APP_ID"]
@@ -20,24 +19,23 @@ template_id = os.environ["TEMPLATE_ID"]
 
 
 def get_weather():
-    if not qkey or not city:
-        return "未知", 25
-    # 获取城市locationId
-    loc_url = f"https://geoapi.qweather.com/v2/city/lookup?location={city}&key={qkey}"
-    loc_resp = requests.get(loc_url,timeout=10).json()
-    if loc_resp.get("code") != "200" or len(loc_resp.get("location",[]))==0:
-        return "获取失败",25
-    location_id = loc_resp["location"][0]["id"]
-
-    # 获取实时天气
-    weather_url = f"https://devapi.qweather.com/v7/weather/now?location={location_id}&key={qkey}"
-    res = requests.get(weather_url,timeout=10).json()
-    if res.get("code")!="200":
-        return "获取失败",25
-    now = res["now"]
-    weather_text = now["text"]
-    temp = int(now["temp"])
-    return weather_text, temp
+    location_id = "101280301"  #惠州
+    if not qkey:
+        return "未配置和风密钥", "未知"
+    try:
+        url = f"https://devapi.qweather.com/v7/weather/now?location={location_id}&key={qkey}"
+        resp = requests.get(url, timeout=15)
+        data = resp.json()
+        print(f"【debug和风返回】{data}")
+        if data.get("code") != "200":
+            return f"天气错误{data.get('code')}", "未知"
+        real_now = data["now"]
+        weather_txt = real_now["text"]
+        temperature = str(int(real_now["temp"]))
+        return weather_txt, temperature
+    except Exception as err:
+        print(f"【天气接口异常】{err}")
+        return "天气获取失败", "未知"
 
 
 def get_count():
@@ -46,20 +44,20 @@ def get_count():
 
 
 def get_birthday():
-    next_birth = datetime.strptime(str(today.year) + "-" + birthday, "%Y-%m-%d").date()
-    if next_birth < today:
-        next_birth = next_birth.replace(year=next_birth.year + 1)
-    return (next_birth - today).days
+    next_birth = datetime.strptime(f"{today.year}-{birthday}","%Y-%m-%d")
+    if next_birth.date() < today:
+        next_birth = datetime.strptime(f"{today.year+1}-{birthday}","%Y-%m-%d")
+    return (next_birth.date() - today).days
 
 
 def get_words():
     try:
-        resp = requests.get("https://api.shadiao.pro/chp",timeout=10)
-        if resp.status_code == 200:
-            return resp.json()['data']['text']
+        r = requests.get("https://api.shadiao.pro/chp",timeout=10)
+        if r.status_code == 200:
+            return r.json()["data"]["text"]
     except Exception:
         pass
-    return "愿平安喜乐，万事顺意"
+    return "愿平安喜乐，万事顺遂。"
 
 
 def get_random_color():
@@ -77,5 +75,6 @@ data = {
     "birthday_left":{"value":get_birthday()},
     "words":{"value":get_words(), "color":get_random_color()}
 }
+
 res = wm.send_template(user_id, template_id, data)
-print(res)
+print("推送返回结果：", res)
